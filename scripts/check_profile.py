@@ -73,8 +73,14 @@ def main():
     # achievements are never lost: fewer than last time means the scraper broke
     lost = set(prev.get("achievements", [])) - set(s["achievements"])
     check(not lost, f"no achievement lost{f' (missing: {sorted(lost)})' if lost else ''}")
-    if prev.get("commits"):
-        check(s["commits"] >= prev["commits"] * 0.9, f"commits didn't collapse ({prev['commits']} → {s['commits']})")
+    if prev.get("public_commits"):
+        check(s["public_commits"] >= prev["public_commits"] * 0.9,
+              f"public commits didn't collapse ({prev['public_commits']} → {s['public_commits']})")
+    # The total includes private contributions, which vanish for good when a private repo is
+    # deleted or access to it is lost. Only warn: failing would keep the old baseline forever.
+    if s["commits"] < prev.get("commits", 0) * 0.9:
+        print(f"::warning title=profile check::total commits dropped ({prev['commits']} → {s['commits']}), "
+              "probably private contributions no longer visible")
 
     for theme in THEMES:
         icons = svgs.get(f"trophies-{theme}", "").count("data:image/png;base64,")

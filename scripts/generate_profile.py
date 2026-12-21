@@ -118,16 +118,18 @@ def stats():
     if TOKEN:
         q = """query($login:String!,$from:DateTime!,$to:DateTime!){user(login:$login){
           contributionsCollection(from:$from,to:$to){totalCommitContributions restrictedContributionsCount}}}"""
-        commits = 0
+        commits = public = 0
         for year in range(created.year, NOW.year + 1):
             start = max(created, datetime(year, 1, 1, tzinfo=timezone.utc))
             end = min(NOW, datetime(year, 12, 31, 23, 59, 59, tzinfo=timezone.utc))
             c = graphql(q, login=USER, **{"from": start.isoformat(), "to": end.isoformat()})
             c = c["user"]["contributionsCollection"]
+            public += c["totalCommitContributions"]
             commits += c["totalCommitContributions"] + c["restrictedContributionsCount"]
-        s["commits"] = commits
+        s["commits"], s["public_commits"] = commits, public
     else:
-        s["commits"] = fetch(f"https://api.github.com/search/commits?q=author:{USER}")["total_count"]
+        s["commits"] = s["public_commits"] = fetch(
+            f"https://api.github.com/search/commits?q=author:{USER}")["total_count"]
     return s
 
 
@@ -585,7 +587,8 @@ def main():
         (OUT / f"contrib-{name}.svg").write_text(render_contrib(s, ach, theme), encoding="utf-8")
     # summary read by check_profile.py (no secrets, no timestamps → no daily churn)
     (OUT / "stats.json").write_text(json.dumps({
-        "repos": s["repos"], "stars": s["stars"], "commits": s["commits"], "followers": s["followers"],
+        "repos": s["repos"], "stars": s["stars"], "commits": s["commits"],
+        "public_commits": s["public_commits"], "followers": s["followers"],
         "achievements": sorted(ach), "projects": [r["name"] for r in repos[1]],
         "graph_3d": all((CONTRIB / t["contrib"]).exists() for t in THEMES.values()),
     }, indent=1) + "\n")
